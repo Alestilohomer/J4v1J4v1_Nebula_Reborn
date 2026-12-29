@@ -2,8 +2,8 @@ name: Sync Nebula Catalog for Nuvio
 
 on:
   schedule:
-    - cron: "0 */6 * * *" # Cada 6 horas
-  workflow_dispatch: # Permite lanzarlo a mano desde la pestaña Actions
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -32,12 +32,15 @@ jobs:
             nebula-db-
 
       - name: Sync catalog and export JSONs
+        env:
+          PYTHONPATH: lib
         run: python export_nuvio.py
 
       - name: Commit updated catalogs
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add out/*.json
+          mkdir -p out
+          git add -A out
           git diff --cached --quiet || git commit -m "chore: update Nuvio catalogs"
           git push
