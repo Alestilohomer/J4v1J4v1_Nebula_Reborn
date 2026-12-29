@@ -2,13 +2,16 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "nebula_lib"))
+ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+LIB_DIR = os.path.join(ROOT_DIR, "lib")
+if LIB_DIR not in sys.path:
+    sys.path.insert(0, LIB_DIR)
 
 import nbxsync
 from catalog import CatalogDB, split_genres, tmdb_image_url
 
-DB_PATH = "nebula.db"
-OUT_DIR = "out"
+DB_PATH = os.path.join(ROOT_DIR, "nebula.db")
+OUT_DIR = os.path.join(ROOT_DIR, "out")
 LIMIT = 150
 
 
@@ -19,6 +22,14 @@ def to_meta(row, media_type):
     if not item_id:
         return None
 
+    rating_val = row.get("rating")
+    imdb_rating = ""
+    if rating_val not in (None, ""):
+        try:
+            imdb_rating = f"{float(rating_val):.1f}"
+        except (TypeError, ValueError):
+            imdb_rating = ""
+
     return {
         "id": item_id,
         "type": "movie" if media_type == "movie" else "series",
@@ -28,7 +39,7 @@ def to_meta(row, media_type):
         "description": row.get("overview") or "",
         "releaseInfo": str(row.get("year") or ""),
         "genres": split_genres(row.get("genres")),
-        "imdbRating": f"{float(row['rating']):.1f}" if row.get("rating") else "",
+        "imdbRating": imdb_rating,
     }
 
 
@@ -53,7 +64,8 @@ def main():
     for fname, mt, sort in catalogs:
         rows = db.browse(mt, sort=sort, limit=LIMIT, with_best_link=False)
         metas = [m for r in rows if (m := to_meta(r, mt))]
-        with open(os.path.join(OUT_DIR, f"{fname}.json"), "w", encoding="utf-8") as f:
+        out_path = os.path.join(OUT_DIR, f"{fname}.json")
+        with open(out_path, "w", encoding="utf-8") as f:
             json.dump({"metas": metas}, f, ensure_ascii=False)
         print(f"{fname}: {len(metas)} títulos")
 
