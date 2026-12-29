@@ -1,1 +1,43 @@
+name: Sync Nebula Catalog for Nuvio
 
+on:
+  schedule:
+    - cron: "0 */6 * * *" # Cada 6 horas
+  workflow_dispatch: # Permite lanzarlo a mano desde la pestaña Actions
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore SQLite cache
+        uses: actions/cache@v4
+        with:
+          path: nebula.db
+          key: nebula-db-${{ github.run_id }}
+          restore-keys: |
+            nebula-db-
+
+      - name: Sync catalog and export JSONs
+        run: python export_nuvio.py
+
+      - name: Commit updated catalogs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add out/*.json
+          git diff --cached --quiet || git commit -m "chore: update Nuvio catalogs"
+          git push
